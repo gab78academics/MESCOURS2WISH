@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mes cours</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 2rem 1rem 4rem;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 860px; margin: 0 auto; }
+    header { margin-bottom: 1.5rem; }
+    h1 { margin: 0 0 0.25rem; font-size: 1.75rem; }
+    .meta { color: var(--muted); font-size: 0.9rem; margin-bottom: 1rem; }
+    input[type="search"] {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 1rem;
+      background: var(--card);
+    }
+    input[type="search"]:focus {
+      outline: 2px solid var(--accent);
+      border-color: transparent;
+    }
+    .group { margin-top: 1.75rem; }
+    .group h2 {
+      font-size: 1.05rem;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.35rem;
+      margin: 0 0 0.75rem;
+    }
+    .file-list { display: grid; gap: 0.6rem; }
+    .file-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.85rem 1rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      text-decoration: none;
+      color: inherit;
+      transition: border-color 0.15s, transform 0.15s;
+    }
+    .file-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .file-name { font-weight: 500; word-break: break-word; }
+    .file-details { display: flex; align-items: center; gap: 0.6rem; flex-shrink: 0; font-size: 0.8rem; color: var(--muted); }
+    .badge {
+      padding: 0.15rem 0.45rem;
+      border-radius: 6px;
+      background: #eff6ff;
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 0.72rem;
+    }
+    .status { padding: 2rem; text-align: center; color: var(--muted); }
+    .error { color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Mes cours</h1>
+      <div class="meta" id="meta">Chargement des fichiers depuis Google Drive…</div>
+      <input type="search" id="search" placeholder="Rechercher un cours ou un chapitre…" disabled />
+    </header>
+    <main id="content">
+      <div class="status">Récupération de la liste en cours…</div>
+    </main>
+  </div>
+
+  <script>
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx2np_g4SOAbPzSzIOfjdHzvJZHcajHT_FjPpDATVsJ3pc9a7Kf9kQ64rdVoOEaPNYR/exec';
+
+    let allFiles = [];
+
+    function getBadge(mimeType) {
+      if (mimeType === 'application/pdf') return 'PDF';
+      if (mimeType === 'application/vnd.google-apps.document') return 'DOC';
+      if (mimeType === 'application/vnd.google-apps.spreadsheet') return 'SHEET';
+      if (mimeType === 'application/vnd.google-apps.presentation') return 'SLIDE';
+      if (mimeType.startsWith('image/')) return 'IMG';
+      return 'FICHIER';
+    }
+
+    function formatSize(bytes) {
+      if (!bytes) return '';
+      if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + ' Ko';
+      return (bytes / (1024 * 1024)).toFixed(1).replace('.', ',') + ' Mo';
+    }
+
+    function render(files) {
+      const content = document.getElementById('content');
+      content.textContent = '';
+
+      if (files.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'status';
+        empty.textContent = 'Aucun cours ne correspond à la recherche.';
+        content.appendChild(empty);
+        return;
+      }
+
+      const groups = new Map();
+      for (const file of files) {
+        if (!groups.has(file.folder)) groups.set(file.folder, []);
+        groups.get(file.folder).push(file);
+      }
+
+      for (const [folderName, folderFiles] of groups) {
+        const section = document.createElement('section');
+        section.className = 'group';
+
+        const heading = document.createElement('h2');
+        heading.textContent = folderName + ' (' + folderFiles.length + ')';
+        section.appendChild(heading);
+
+        const list = document.createElement('div');
+        list.className = 'file-list';
+
+        for (const file of folderFiles) {
+          const link = document.createElement('a');
+          link.className = 'file-card';
+          link.href = file.url;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'file-name';
+          nameSpan.textContent = file.name;
+
+          const details = document.createElement('span');
+          details.className = 'file-details';
+
+          const sizeText = formatSize(file.size);
+          if (sizeText) {
+            const sizeSpan = document.createElement('span');
+            sizeSpan.textContent = sizeText;
+            details.appendChild(sizeSpan);
+          }
+
+          const dateSpan = document.createElement('span');
+          dateSpan.textContent = new Date(file.updated).toLocaleDateString('fr-FR');
+          details.appendChild(dateSpan);
+
+          const badge = document.createElement('span');
+          badge.className = 'badge';
+          badge.textContent = getBadge(file.mimeType);
+          details.appendChild(badge);
+
+          link.appendChild(nameSpan);
+          link.appendChild(details);
+          list.appendChild(link);
+        }
+
+        section.appendChild(list);
+        content.appendChild(section);
+      }
+    }
+
+    async function loadCourses() {
+      const meta = document.getElementById('meta');
+      const search = document.getElementById('search');
+      const content = document.getElementById('content');
+
+      try {
+        // Requête GET simple sans en-têtes personnalisés pour éviter un blocage CORS
+        const response = await fetch(SCRIPT_URL);
+        if (!response.ok) throw new Error('Erreur HTTP ' + response.status);
+
+        const data = await response.json();
+        allFiles = data.files || [];
+
+        const count = allFiles.length;
+        meta.textContent = count + (count > 1 ? ' documents répertoriés' : ' document répertorié');
+        search.disabled = false;
+        render(allFiles);
+      } catch (err) {
+        meta.textContent = 'Impossible de charger les cours.';
+        content.textContent = '';
+        const box = document.createElement('div');
+        box.className = 'status error';
+        box.textContent = 'Vérifie l\'URL /exec et que l\'application Web est bien déployée avec l\'accès « Tout le monde ».';
+        content.appendChild(box);
+        console.error(err);
+      }
+    }
+
+    document.getElementById('search').addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      const filtered = allFiles.filter(
+        (f) => f.name.toLowerCase().includes(q) || f.folder.toLowerCase().includes(q)
+      );
+      render(filtered);
+    });
+
+    loadCourses();
+  </script>
+</body>
+</html>
